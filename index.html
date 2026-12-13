@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Preventivo Interattivo — Editor & Vista Cliente</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #111827; --muted: #6b7280;
+      --line: #e5e7eb; --accent: #0f172a; --accent-2: #2563eb; --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92);
+      backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+      padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    }
+    .brand { font-weight: 700; display: flex; gap: 10px; align-items: center; }
+    .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #eef2ff; color: var(--accent-2); font-weight: 600; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      border: 1px solid var(--line); background: var(--card); color: var(--text);
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.accent { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+    button:hover { opacity: .92; }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: 1.5fr .9fr; gap: 20px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h1, h2, h3 { margin: 0 0 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 14px; }
+    th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .num { text-align: right; white-space: nowrap; }
+    .row-muted { color: var(--muted); font-size: 12px; }
+    .summary { position: sticky; top: 76px; }
+    .total-line { display: flex; justify-content: space-between; margin: 8px 0; font-size: 14px; }
+    .grand { font-size: 20px; font-weight: 800; border-top: 2px solid var(--text); padding-top: 10px; margin-top: 12px; }
+    .pill-ok { color: var(--ok); font-size: 12px; font-weight: 700; min-height: 18px; margin-top: 8px; }
+    .client-mode .editor-only { display: none !important; }
+    .share-box { display: flex; gap: 8px; margin-top: 10px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="hdrQuoteId">PREV-2026-001</span>
+      <span class="badge" id="hdrMode">MODALITÀ EDITOR</span>
+    </div>
+    <div class="actions">
+      <button class="editor-only" onclick="toggleMode(true)">Anteprima Cliente</button>
+      <button onclick="toggleMode(false)" id="btnBackEditor" style="display:none">Torna a Editor</button>
+      <button class="accent editor-only" onclick="openSendModal()">Invia al cliente</button>
+      <button class="primary" onclick="window.print()">Stampa / PDF</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <div>
+      <section class="card">
+        <div class="grid-2">
+          <div>
+            <label>Codice Preventivo</label>
+            <input id="quoteId" oninput="updateState()" />
+          </div>
+          <div>
+            <label>Validità fino al</label>
+            <input type="date" id="validUntil" oninput="updateState()" />
+          </div>
+          <div>
+            <label>Cliente / Referente</label>
+            <input id="clientName" oninput="updateState()" />
+          </div>
+          <div>
+            <label>Email Cliente</label>
+            <input type="email" id="clientEmail" oninput="updateState()" />
+          </div>
+          <div>
+            <label>Azienda Cliente</label>
+            <input id="clientCompany" oninput="updateState()" />
+          </div>
+          <div>
+            <label>IVA (%)</label>
+            <input type="number" id="vatRate" min="0" max="100" step="1" oninput="updateState()" />
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <label>Oggetto e note introduttive</label>
+          <textarea id="introNote" rows="2" oninput="updateState()"></textarea>
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2>Voci del preventivo</h2>
+          <button class="editor-only" onclick="addItem()">+ Aggiungi voce</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="editor-only" style="width:44px">Attiva</th>
+              <th>Voce</th>
+              <th style="width:90px">Tipo</th>
+              <th style="width:80px" class="num">Q.tà</th>
+              <th style="width:110px" class="num">Prezzo €</th>
+              <th class="num">Subtotale</th>
+              <th class="editor-only" style="width:44px"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h3>Condizioni, acconto e termini</h3>
+        <textarea id="termsNote" rows="3" oninput="updateState()"></textarea>
+      </section>
+    </div>
+
+    <aside class="summary">
+      <section class="card">
+        <h2>Riepilogo</h2>
+        <div class="total-line"><span>Imponibile</span><strong id="sumNet">0,00 €</strong></div>
+        <div class="total-line"><span>Sconto (%)</span>
+          <input id="discountPct" type="number" min="0" max="100" style="width:80px;padding:4px 8px" oninput="updateState()" />
+        </div>
+        <div class="total-line"><span>IVA (<span id="sumVatPct">22</span>%)</span><strong id="sumVat">0,00 €</strong></div>
+        <div class="total-line grand"><span>Totale</span><span id="sumGross">0,00 €</span></div>
+
+        <div class="editor-only" style="margin-top:14px">
+          <label>Link modificabile (stato salvato in locale)</label>
+          <div class="share-box">
+            <input id="editorLink" class="mono" readonly />
+            <button onclick="copyField('editorLink')">Copia</button>
+          </div>
+
+          <label style="margin-top:10px">Link condivisibile cliente (snapshot)</label>
+          <div class="share-box">
+            <input id="clientLink" class="mono" readonly />
+            <button onclick="copyField('clientLink')">Copia</button>
+          </div>
+        </div>
+
+        <div class="pill-ok" id="statusMsg"></div>
+      </section>
+
+      <section class="card editor-only" id="sendBox" style="display:none">
+        <h3>Invio al cliente</h3>
+        <label>Messaggio di accompagnamento</label>
+        <textarea id="emailBody" rows="5"></textarea>
+        <div class="actions" style="margin-top:10px">
+          <button class="accent" onclick="sendViaMailto()">Apri client email</button>
+          <button onclick="copySnapshotJson()">Copia JSON snapshot</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'interactive_quote_v1';
+    const DEFAULT_STATE = {
+      quoteId: 'PREV-2026-001',
+      validUntil: '2026-12-31',
+      clientName: 'Mario Rossi',
+      clientEmail: 'mario.rossi@azienda.it',
+      clientCompany: 'Azienda Esempio Srl',
+      vatRate: 22,
+      discountPct: 0,
+      version: 1,
+      introNote: 'Configurazione modulare: attiva o disattiva i moduli opzionali e regola le quantità.',
+      termsNote: 'Acconto 40% alla conferma, saldo alla consegna. Revisioni incluse: 2 cicli. Snapshot prezzi valido fino alla data indicata.',
+      items: [
+        { id: '1', active: true, locked: true, name: 'Setup & Strategia iniziale', desc: 'Kickoff, architettura e piano operativo', type: 'Base', qty: 1, price: 900 },
+        { id: '2', active: true, locked: false, name: 'Modulo Core / Sviluppo', desc: 'Implementazione funzionalità principali', type: 'Variante', qty: 1, price: 1800 },
+        { id: '3', active: true, locked: false, name: 'SEO Tecnico & Analytics', desc: 'Configurazione eventi e tag', type: 'Add-on', qty: 1, price: 450 },
+        { id: '4', active: false, locked: false, name: 'Contenuti / Pagine extra', desc: 'Redazione e impaginazione', type: 'Q.tà', qty: 2, price: 220 },
+        { id: '5', active: false, locked: false, name: 'Manutenzione mensile (SLA)', desc: 'Aggiornamenti e supporto prioritario', type: 'Ricorrente', qty: 1, price: 250 }
+      ]
+    };
+
+    let state = loadState();
+    let isClientView = new URLSearchParams(location.search).get('view') === 'client';
+
+    function loadState() {
+      const hash = location.hash || '';
+      if (hash.startsWith('#quote=')) {
+        try {
+          const json = decodeURIComponent(escape(atob(hash.slice(7))));
+          return { ...DEFAULT_STATE, ...JSON.parse(json) };
+        } catch (e) {}
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+      } catch (e) {}
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function encodeSnapshot(obj) {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+    }
+
+    function fmtEur(n) {
+      return n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    }
+
+    function hydrateInputs() {
+      ['quoteId','validUntil','clientName','clientEmail','clientCompany','vatRate','discountPct','introNote','termsNote'].forEach(k => {
+        const el = document.getElementById(k);
+        if (el) el.value = state[k] ?? '';
+      });
+    }
+
+    function renderItems() {
+      const tbody = document.getElementById('itemsBody');
+      tbody.innerHTML = '';
+      state.items.forEach((it, idx) => {
+        if (isClientView && !it.active) return;
+        const sub = it.active ? (Number(it.qty) || 0) * (Number(it.price) || 0) : 0;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="editor-only"><input type="checkbox" ${it.active ? 'checked' : ''} ${it.locked ? 'disabled' : ''} onchange="toggleItem(${idx}, this.checked)"></td>
+          <td><strong>${escapeHtml(it.name)}</strong><div class="row-muted">${escapeHtml(it.desc || '')}</div></td>
+          <td>${escapeHtml(it.type)}</td>
+          <td class="num">${isClientView ? it.qty : `<input type="number" min="0" value="${it.qty}" style="width:70px;text-align:right" onchange="changeItem(${idx},'qty',this.value)">`}</td>
+          <td class="num">${isClientView ? fmtEur(Number(it.price)||0) : `<input type="number" min="0" step="10" value="${it.price}" style="width:96px;text-align:right" onchange="changeItem(${idx},'price',this.value)">`}</td>
+          <td class="num"><strong>${fmtEur(sub)}</strong></td>
+          <td class="editor-only">${it.locked ? '' : `<button onclick="removeItem(${idx})">✕</button>`}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function toggleItem(idx, checked) { state.items[idx].active = checked; state.version++; updateState(false); }
+    function changeItem(idx, field, val) { state.items[idx][field] = Number(val) || 0; state.version++; updateState(false); }
+    function removeItem(idx) { state.items.splice(idx, 1); state.version++; updateState(false); }
+    function addItem() {
+      state.items.push({ id: String(Date.now()), active: true, locked: false, name: 'Nuova voce', desc: 'Descrizione modulo', type: 'Add-on', qty: 1, price: 300 });
+      state.version++;
+      updateState(false);
+    }
+
+    function computeTotals() {
+      const rawNet = state.items.reduce((acc, it) => acc + (it.active ? (Number(it.qty)||0) * (Number(it.price)||0) : 0), 0);
+      const disc = Math.min(100, Math.max(0, Number(state.discountPct) || 0));
+      const net = rawNet * (1 - disc / 100);
+      const vatPct = Math.max(0, Number(state.vatRate) || 0);
+      const vat = net * (vatPct / 100);
+      return { rawNet, disc, net, vatPct, vat, gross: net + vat };
+    }
+
+    function updateState(readInputs = true) {
+      if (readInputs && !isClientView) {
+        ['quoteId','validUntil','clientName','clientEmail','clientCompany','vatRate','discountPct','introNote','termsNote'].forEach(k => {
+          const el = document.getElementById(k);
+          if (el) state[k] = ['vatRate','discountPct'].includes(k) ? (Number(el.value) || 0) : el.value;
+        });
+      }
+      const t = computeTotals();
+      document.getElementById('hdrQuoteId').textContent = `${state.quoteId} · v${state.version}`;
+      document.getElementById('sumNet').textContent = fmtEur(t.net);
+      document.getElementById('sumVatPct').textContent = t.vatPct;
+      document.getElementById('sumVat').textContent = fmtEur(t.vat);
+      document.getElementById('sumGross').textContent = fmtEur(t.gross);
+
+      if (!isClientView) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const base = location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('#')[0].split('?')[0];
+        const snapshot = { ...state, snapshot_at: new Date().toISOString(), totals: t };
+        const clientUrl = `${base}?view=client#quote=${encodeSnapshot(snapshot)}`;
+        document.getElementById('editorLink').value = base;
+        document.getElementById('clientLink').value = clientUrl;
+        document.getElementById('statusMsg').textContent = 'Salvato in locale (pronto per modifica/invio)';
+      }
+      renderItems();
+    }
+
+    function toggleMode(client) {
+      isClientView = client;
+      document.body.classList.toggle('client-mode', client);
+      document.getElementById('hdrMode').textContent = client ? 'VISTA CLIENTE' : 'MODALITÀ EDITOR';
+      document.getElementById('btnBackEditor').style.display = client ? 'inline-block' : 'none';
+      updateState(false);
+    }
+
+    function openSendModal() {
+      const t = computeTotals();
+      const box = document.getElementById('sendBox');
+      box.style.display = 'block';
+      document.getElementById('emailBody').value =
+`Ciao ${state.clientName},
+
+qui trovi il preventivo ${state.quoteId} (v${state.version}), valido fino al ${state.validUntil}.
+Totale imponibile: ${fmtEur(t.net)} | Totale IVA inclusa: ${fmtEur(t.gross)}.
+
+Link interattivo (snapshot):
+${document.getElementById('clientLink').value}
+
+A disposizione per eventuali aggiustamenti.`;
+    }
+
+    function sendViaMailto() {
+      const t = computeTotals();
+      const subj = encodeURIComponent(`Preventivo ${state.quoteId} — ${state.clientCompany || state.clientName}`);
+      const body = encodeURIComponent(document.getElementById('emailBody').value);
+      location.href = `mailto:${encodeURIComponent(state.clientEmail)}?subject=${subj}&body=${body}`;
+      document.getElementById('statusMsg').textContent = `Aperto client email (Totale ${fmtEur(t.gross)})`;
+    }
+
+    function copySnapshotJson() {
+      const t = computeTotals();
+      const payload = JSON.stringify({ ...state, snapshot_at: new Date().toISOString(), totals: t }, null, 2);
+      navigator.clipboard?.writeText(payload);
+      document.getElementById('statusMsg').textContent = 'JSON snapshot copiato negli appunti';
+    }
+
+    function copyField(id) {
+      const el = document.getElementById(id);
+      el.select();
+      navigator.clipboard?.writeText(el.value);
+      document.getElementById('statusMsg').textContent = 'Link copiato negli appunti';
+    }
+
+    hydrateInputs();
+    toggleMode(isClientView);
+    updateState(false);
+  </script>
+</body>
+</html>
